@@ -1,0 +1,53 @@
+version: '3.8'
+
+services:
+  # PostgreSQL 数据库
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: auth_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # 认证服务
+  auth-service:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://postgres:password@postgres:5432/auth_db?schema=public
+      JWT_SECRET: local-dev-jwt-secret-key-for-testing-only
+      JWT_REFRESH_SECRET: local-dev-refresh-secret-key-for-testing-only
+      PORT: 3000
+      NODE_ENV: development
+      # Entra ID 配置（本地测试使用占位符）
+      ENTRA_TENANT_ID: placeholder-tenant-id
+      ENTRA_CLIENT_ID: placeholder-client-id
+      ENTRA_CLIENT_SECRET: placeholder-client-secret
+      ENTRA_AUTHORITY: https://login.microsoftonline.com/placeholder-tenant-id
+      ENTRA_REDIRECT_URI: http://localhost:3000/api/auth/entra-callback
+      # 前端 URL
+      FRONTEND_URL: http://localhost:5173
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: >
+      sh -c "
+        echo '正在等待数据库启动...' &&
+        npx prisma generate &&
+        npx prisma migrate deploy &&
+        echo '数据库迁移完成，启动服务...' &&
+        npm start
+      "
+
+volumes:
+  postgres_data:

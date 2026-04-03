@@ -1,0 +1,46 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "projectName": {
+      "value": "auth-service"
+    },
+    "environment": {
+      "value": "dev"
+    },
+    "location": {
+      "value": "eastasia"
+    },
+    "dbAdminUsername": {
+      "reference": {
+        "keyVault": {
+          "id": ""
+        },
+        "secretName": "db-admin-username"
+      }
+    },
+    "dbAdminPassword": {
+      "reference": {
+        "keyVault": {
+          "id": ""
+        },
+        "secretName": "db-admin-password"
+      }
+    },
+    "entraIdTenantId": {
+      "value": "YOUR_TENANT_ID"
+    },
+    "entraIdClientId": {
+      "value": "YOUR_CLIENT_ID"
+    },
+    "entraIdClientSecret": {
+      "value": "YOUR_CLIENT_SECRET"
+    },
+    "jwtSecret": {
+      "value": "GENERATED_JWT_SECRET"
+    },
+    "jwtRefreshSecret": {
+      "value": "GENERATED_JWT_REFRESH_SECRET"
+    }
+  }
+}

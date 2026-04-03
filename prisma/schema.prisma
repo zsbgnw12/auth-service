@@ -1,0 +1,170 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==================== 枚举定义 ====================
+
+enum CustomerTier {
+  NORMAL      // 普通客户
+  KEY         // 重点客户
+  EXCLUSIVE   // 专属客户
+}
+
+enum EngineerLevel {
+  L1  // 初级工程师
+  L2  // 中级工程师
+  L3  // 高级工程师
+}
+
+enum EngineerRole {
+  ENGINEER  // 普通工程师
+  ADMIN     // 管理员
+}
+
+// ==================== 用户模型 ====================
+
+/// 客户账号
+model Customer {
+  id               String       @id @default(uuid())
+  customerCode     String       @unique  // 客户编号（用于登录）
+  name             String                // 客户名称
+  tier             CustomerTier @default(NORMAL)  // 客户等级
+  
+  // 扩展字段（供业务系统使用）
+  metadata         Json?        @db.JsonB  // 额外元数据（JSON格式）
+  
+  createdBy        String?      // 创建者 ID
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@index([customerCode])
+  @@index([tier])
+  @@map("customers")
+}
+
+/// 工程师账号
+model Engineer {
+  id           String        @id @default(uuid())
+  username     String        @unique
+  email        String        @unique
+  passwordHash String        // bcrypt 哈希
+  level        EngineerLevel @default(L1)
+  role         EngineerRole  @default(ENGINEER)
+  
+  isActive     Boolean       @default(true)  // 账号是否激活
+  
+  // 扩展字段
+  metadata     Json?         @db.JsonB
+  
+  createdBy    String?       // 创建者 ID
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  lastLoginAt  DateTime?     // 最后登录时间
+
+  @@index([username])
+  @@index([email])
+  @@index([role])
+  @@map("engineers")
+}
+
+/// 运营账号
+model Operator {
+  id           String   @id @default(uuid())
+  username     String   @unique
+  email        String   @unique
+  passwordHash String   // bcrypt 哈希
+  
+  isActive     Boolean  @default(true)
+  
+  // 扩展字段
+  metadata     Json?    @db.JsonB
+  
+  createdBy    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  lastLoginAt  DateTime?
+
+  @@index([username])
+  @@index([email])
+  @@map("operators")
+}
+
+// ==================== 认证会话 ====================
+
+/// Refresh Token 会话记录
+model AuthRefreshSession {
+  id        String   @id @default(uuid())
+  userId    String   // 用户 ID
+  role      String   // 用户角色：CUSTOMER | OPERATOR | ENGINEER | ADMIN
+  jti       String   @unique  // JWT ID (用于撤销)
+  
+  expiresAt DateTime // 过期时间
+  revokedAt DateTime? // 撤销时间
+  
+  createdAt DateTime @default(now())
+  
+  // 扩展字段：记录登录信息
+  ipAddress String?  // 登录 IP
+  userAgent String?  // User-Agent
+  
+  @@index([userId, role])
+  @@index([jti])
+  @@index([expiresAt])
+  @@map("auth_refresh_sessions")
+}
+
+// ==================== API 密钥管理 ====================
+
+/// API 密钥（用于服务间调用和第三方集成）
+model ApiKey {
+  id             String   @id @default(uuid())
+  name           String   // 密钥名称/描述
+  keyPrefix      String   @unique  // 密钥前缀（明文，用于识别）
+  keyHash        String   @unique  // 密钥哈希（SHA-256）
+  
+  allowedModules String[] // 允许访问的模块列表
+  enabled        Boolean  @default(true)  // 是否启用
+  
+  createdBy      String   // 创建者 ID
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  lastUsedAt     DateTime? // 最后使用时间
+  expiresAt      DateTime? // 过期时间（可选）
+  
+  // 扩展字段
+  metadata       Json?    @db.JsonB
+  
+  @@index([keyPrefix])
+  @@index([keyHash])
+  @@index([enabled])
+  @@index([expiresAt])
+  @@map("api_keys")
+}
+
+// ==================== 审计日志 ====================
+
+/// 认证审计日志（可选，用于安全审计）
+model AuthAuditLog {
+  id        String   @id @default(uuid())
+  userId    String?  // 用户 ID（失败时可能为空）
+  role      String?  // 用户角色
+  action    String   // 操作类型：login | logout | refresh | failed_login
+  success   Boolean  // 是否成功
+  
+  ipAddress String?  // 请求 IP
+  userAgent String?  // User-Agent
+  metadata  Json?    @db.JsonB  // 额外信息
+  
+  createdAt DateTime @default(now())
+  
+  @@index([userId])
+  @@index([action])
+  @@index([success])
+  @@index([createdAt])
+  @@map("auth_audit_logs")
+}
